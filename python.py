@@ -1,9 +1,12 @@
 import pandas as pd
+from openpyxl import load_workbook
+from openpyxl.styles import Font, PatternFill, Alignment, Border, Side
 
+# === Dados de exemplo ===
 print("Bem-vindo ao gerador de tabela de gastos")
-print("Utilize esse aplicativo para gerar uma planilha de controle dos seus gastos atuais.")
+print("Utilize esse aplicativo para gerar uma planilha de controle dos seus gastos atuais.\n")
 
-# entrada dos ganhos
+# Entrada dos ganhos
 while True:
     try:
         ganhos_totais = float(input("Insira o valor dos seus ganhos atuais: R$ "))
@@ -11,7 +14,7 @@ while True:
     except ValueError:
         print("Por favor, insira um número válido.")
 
-# entrada dos gastos
+# Entrada dos gastos
 print("\nAdicione todos os seus gastos no formato nome=valor (exemplo: aluguel=1200)")
 print("Digite 'fim' para encerrar a inserção.\n")
 
@@ -20,7 +23,6 @@ while True:
     entrada = input("Gasto: ")
     if entrada.lower() == "fim":
         break
-
     if "=" in entrada:
         nome, valor = entrada.split("=")
         try:
@@ -31,58 +33,65 @@ while True:
     else:
         print("Formato inválido. Use nome=valor.")
 
-# mostrar gastos antes de calcular
-print("\nGastos cadastrados:")
-for i, (nome, valor) in enumerate(gastos, start=1):
-    print(f"{i}. {nome:<20} R$ {valor:.2f}")
-
-# permitir correções
-while True:
-    corrigir = input("\nDeseja corrigir algum gasto? (s/n): ").strip().lower()
-    if corrigir == "s":
-        try:
-            num = int(input("Digite o número do gasto que deseja corrigir: "))
-            if 1 <= num <= len(gastos):
-                nome_antigo, valor_antigo = gastos[num - 1]
-                novo_nome = input(f"Novo nome (pressione Enter para manter '{nome_antigo}'): ").strip()
-                novo_valor = input(f"Novo valor (pressione Enter para manter {valor_antigo}): ").strip()
-
-                if novo_nome:
-                    nome_antigo = novo_nome.capitalize()
-                if novo_valor:
-                    valor_antigo = float(novo_valor)
-
-                gastos[num - 1] = (nome_antigo, valor_antigo)
-                print("✅ Gasto atualizado com sucesso!")
-            else:
-                print("Número inválido.")
-        except ValueError:
-            print("Entrada inválida.")
-    elif corrigir == "n":
-        break
-    else:
-        print("Digite apenas 's' ou 'n'.")
-
-# cálculo dos gastos
+# Cálculo dos gastos
 total_gastos = sum(valor for _, valor in gastos)
 saldo = ganhos_totais - total_gastos
 
+# Criar DataFrame e adicionar Total e Saldo
 df = pd.DataFrame(gastos, columns=["Categoria", "Valor"])
+df.loc[len(df)] = ["Total", total_gastos]
+df.loc[len(df)] = ["Saldo", saldo]
 
+# Exportar para Excel
+arquivo = "planilha de controle gastos.xlsx"
+df.to_excel(arquivo, index=False)
 
-# exibir relatório final
-print("\nResumo final dos gastos:")
-print("-" * 30)
-for nome, valor in gastos:
-    print(f"{nome:<20} R$ {valor:.2f}")
-print("-" * 30)
-print(f"{'Total de gastos:':<20} R$ {total_gastos:.2f}")
-print(f"{'Saldo restante:':<20} R$ {saldo:.2f}")
-user_input = input("deseja criar uma planilha baseada neste dados? se sim digite 'sim' caso não deseje digite 'não'")
-if user_input == "sim":
+# === Formatação com openpyxl ===
+wb = load_workbook(arquivo)
+ws = wb.active
 
-    df.to_excel('planilha de controle gastos.xlsx', index=False)
-    print("sua planilha foi criada!!")
-elif user_input == "não":
-    print("obrigado por usar nosso sitema, tenha um otimo dia")
+# Formatar cabeçalho
+for cell in ws[1]:
+    cell.font = Font(bold=True)
+    cell.alignment = Alignment(horizontal="center")
 
+# Alinhar valores à direita
+for row in ws.iter_rows(min_row=2, min_col=2, max_col=2):
+    for cell in row:
+        cell.alignment = Alignment(horizontal="right")
+
+# Destacar Total e Saldo
+ultima_linha = ws.max_row
+for linha in [ultima_linha - 1, ultima_linha]:
+    for cell in ws[linha]:
+        cell.font = Font(bold=True, color="000000")
+        cell.fill = PatternFill(start_color="FFF2CC", end_color="FFF2CC", fill_type="solid")
+        cell.alignment = Alignment(horizontal="right")
+
+# Adicionar título
+ws.insert_rows(1)
+ws["A1"] = "Planilha de Controle de Gastos"
+ws.merge_cells("A1:B1")
+ws["A1"].font = Font(bold=True, size=14)
+ws["A1"].alignment = Alignment(horizontal="center")
+ws["A1"].fill = PatternFill(start_color="BDD7EE", end_color="BDD7EE", fill_type="solid")
+
+# Adicionar bordas
+borda_fina = Border(
+    left=Side(style="thin"),
+    right=Side(style="thin"),
+    top=Side(style="thin"),
+    bottom=Side(style="thin")
+)
+for row in ws.iter_rows(min_row=2, max_row=ws.max_row, min_col=1, max_col=2):
+    for cell in row:
+        cell.border = borda_fina
+
+# Ajustar largura das colunas
+ws.column_dimensions["A"].width = 20
+ws.column_dimensions["B"].width = 15
+
+# Salvar arquivo formatado
+wb.save(arquivo)
+
+print("✅ Planilha criada e formatada com Total, Saldo, título e bordas!")
